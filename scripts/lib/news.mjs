@@ -104,7 +104,7 @@ export function woerter(titel) {
 }
 
 // Kommen in vielen verschiedenen Geschichten vor und beweisen allein nichts.
-const HAEUFIG = new Set('box office avengers doomsday dune marvel netflix disney amazon prime video sci trailer film movie series season staffel serie record weekend christmas kino bei auf'.split(' '));
+const HAEUFIG = new Set('box office avengers doomsday dune marvel netflix disney amazon prime video sci trailer film movie series season staffel serie record weekend christmas kino bei auf kommt heute abend free jahren endlich erstmals neue neuen'.split(' '));
 
 // Sammel- und Tipp-Artikel klingen gleich, handeln aber von Verschiedenem.
 const SAMMEL = /watchlist|serienstarts|ranking|^neu (bei|auf|im)|diese \d+|^the best|\d+ (best|performances)/i;
@@ -142,6 +142,8 @@ function bereinige(liste, reihen, quellenTypen) {
       m.quellenTyp = quellenTypen.get(m.links[0].quelle) ?? m.quellenTyp;
       m.reihen = reihenVon(m, reihen);
       Object.assign(m, regelEinordnung({ ...m, url: m.links[0].url, quelle: m.links[0].quelle }));
+      // Früher falsch Zusammengelegtes lösen; der nächste Abruf legt es einzeln wieder an.
+      m.links = m.links.filter((l, i) => i === 0 || m.links.slice(0, i).some((k) => aehnlich(k.titel, l.titel)));
     }
     const gleich = !m.verworfen && behalten.find((b) => !b.verworfen && gleicheGeschichte(b, m));
     if (gleich) {

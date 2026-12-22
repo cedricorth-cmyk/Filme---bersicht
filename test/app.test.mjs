@@ -89,7 +89,7 @@ test('mit Schlüsseln werden TMDB, Reddit und YouTube abgefragt', async () => {
         title: 'Avengers: Doomsday', name: 'S', overview: 'o', seasons: [{ season_number: 2, air_date: '2026-12-30' }],
         release_dates: { results: [{ iso_3166_1: 'DE', release_dates: [{ type: 3, release_date: '2026-12-18T00:00:00Z' }] }] },
         videos: { results: [{ site: 'YouTube', type: 'Trailer', iso_639_1: 'de', key: 'k' }] },
-        'watch/providers': { results: { DE: { flatrate: [{ provider_name: 'Netflix' }, { provider_name: 'Netflix Standard with Ads' }] } } },
+        'watch/providers': { results: { DE: { flatrate: [{ provider_name: 'Netflix' }, { provider_name: 'Netflix Standard with Ads' }, { provider_name: 'Paramount Plus Apple TV channel' }, { provider_name: 'Paramount+' }] } } },
       });
     }
     if (u.pathname.endsWith('access_token')) return antwort({ access_token: 't' });
@@ -102,7 +102,7 @@ test('mit Schlüsseln werden TMDB, Reddit und YouTube abgefragt', async () => {
   assert.equal(d.filme.hinweis, null);
   assert.equal(d.filme.items.find((f) => f.art === 'kino').start, '2026-12-18');
   assert.equal(d.serien.items[0].staffel, 2);
-  assert.deepEqual(d.serien.items[0].anbieter, ['Netflix']);
+  assert.deepEqual(d.serien.items[0].anbieter, ['Netflix', 'Paramount+']);
   assert.deepEqual(d.filme.items[0].reihen, ['marvel']);
   assert.equal(d.fantalk.hinweis, null);
   assert.deepEqual([...new Set(d.fantalk.items.map((i) => i.quelle))].sort(), ['Reddit', 'YouTube']);
@@ -133,6 +133,7 @@ test('KI-Einordnung: jede Meldung nur einmal, "Bestätigt" braucht eine offiziel
 test('Dubletten aus echten Überschriften werden erkannt, verschiedene Geschichten nicht', () => {
   assert.ok(aehnlich('Taylor Sheridan Refuses to Attend Premieres in Los Angeles Because of Hollywood’s ‘Corrupting’ Influence', 'Taylor Sheridan Refuses to Attend His Own L.A. Premieres Over City’s “Corrupting” Nature'));
   assert.ok(aehnlich('Lionsgate Used AI to Redub ‘Michael’ After Third Act Was Retooled', 'Revealed: Lionsgate Used AI Dubbing To Retune ‘Michael’ After Third Act Was Junked'));
+  assert.ok(!aehnlich('Beliebte Sci-Fi-Serie: Staffel 7 kommt endlich ins Free-TV', 'Nach 2 Jahren kommt heute Abend erstmals die 5. Staffel der Sci-Fi-Serie im Free-TV'));
   assert.ok(!aehnlich('Box Office: Jumanji to Battle Avengers: Doomsday and Dune 3 at Christmas', 'Avengers: Doomsday Crosses $1B as Record Monday Box Office Tops Spider-Man'));
 });
 

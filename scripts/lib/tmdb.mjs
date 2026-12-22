@@ -19,7 +19,8 @@ export function tmdbClient(schluessel, fetchImpl) {
 export function dienste(liste = []) {
   const namen = liste.map((p) =>
     p.provider_name
-      .replace(/ (Standard )?with Ads| Kids| Amazon Channel| Apple TV Channel/g, '')
+      .replace(/ (Standard )?with Ads| Kids| (Amazon|Apple TV) Channel/gi, '')
+      .replace(/^Paramount Plus$/, 'Paramount+')
       .replace(/^Disney Plus$/, 'Disney+')
       .replace(/^Amazon Prime Video$/, 'Prime Video')
       .trim(),
