@@ -114,7 +114,7 @@ function fanTalk(sichtbar, titel) {
     const artikelBox = el('div', { class: 'reihe' });
     if (themen.length) {
       fuelle(themenBox, `fan-${r.id}`, themen.map((t) => el('article', { class: 'karte' },
-        el('div', { class: 'zeile' }, badge('fantheorie'), el('span', {}, t.quelle), el('span', {}, vor(t.datum))),
+        el('div', { class: 'zeile' }, el('span', { class: 'badge fantheorie' }, t.quelle === 'Reddit' ? 'Diskussion' : 'Video'), el('span', {}, t.quelle), el('span', {}, vor(t.datum))),
         ...mitSpoilerschutz(t.id, t.spoiler, () => [el('h4', {}, link(t.url, t.titel) ?? t.titel), el('p', {}, t.text)]),
       )), 3);
     } else if (!filter.suche) {
