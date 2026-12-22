@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { aktualisiere } from '../scripts/lib/aktualisiere.mjs';
-import { ordneEin, SCHEMA } from '../scripts/lib/ki.mjs';
+import { ordneEin, schemaFuer } from '../scripts/lib/ki.mjs';
 import { aehnlich, fuehreZusammen, istRauschen, leseFeed, regelEinordnung, reihenVon } from '../scripts/lib/news.mjs';
 import { heute, passt, sichereUrl, teileStarts, wann } from '../site/logik.js';
 
@@ -122,8 +122,8 @@ test('KI-Einordnung: jede Meldung nur einmal, "Bestätigt" nur mit Stelle aus de
     aufrufe++;
     assert.ok(url.endsWith(config.ki.modell));
     const anfrage = JSON.parse(body);
-    assert.deepEqual(anfrage.response_format.json_schema, SCHEMA);
     const { meldungen } = JSON.parse(anfrage.messages[1].content);
+    assert.deepEqual(anfrage.response_format.json_schema, schemaFuer(meldungen.length));
     const ergebnis = meldungen.map((m) => kiAntwort({ id: m.id, offiziell_von: 'Erfundenes Studio', ausblick: 'Der Film wird veröffentlicht.' }));
     return new Response(JSON.stringify({ result: { response: { meldungen: ergebnis } } }));
   };
@@ -150,6 +150,18 @@ test('KI-Einordnung: verschiedene Geschichten bleiben getrennt, Kontingent-Ende 
   assert.ok(stand.every((m) => m.vorlaeufig));
   await ordneEin(liste, config.ki, ZUGANG, falsch);
   assert.equal(liste.filter((m) => !m.verworfen).length, 2);
+});
+
+test('KI-Einordnung: leere Antworten blockieren die Warteschlange nicht', async () => {
+  const liste = einzeln('Stumme Meldung', 'https://x.test/stumm');
+  let aufrufe = 0;
+  const leer = async () => {
+    aufrufe++;
+    return new Response(JSON.stringify({ result: { response: { meldungen: [] } } }));
+  };
+  for (let i = 0; i < 5; i++) await ordneEin(liste, config.ki, ZUGANG, leer);
+  assert.equal(aufrufe, 3);
+  assert.equal(liste[0].vorlaeufig, true);
 });
 
 test('Dubletten aus echten Überschriften werden erkannt, verschiedene Geschichten nicht', () => {

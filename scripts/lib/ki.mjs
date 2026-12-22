@@ -49,6 +49,12 @@ export const SCHEMA = {
   },
 };
 
+// Genau ein Eintrag je Meldung, sonst antwortet das Modell manchmal mit leerer Liste.
+export const schemaFuer = (anzahl) => ({
+  ...SCHEMA,
+  properties: { meldungen: { ...SCHEMA.properties.meldungen, minItems: anzahl, maxItems: anzahl } },
+});
+
 export async function frageKi({ konto, token }, modell, paket, bekannt, fetchImpl = fetch) {
   const antwort = await fetchImpl(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(konto)}/ai/run/${modell}`, {
     method: 'POST',
@@ -58,7 +64,7 @@ export async function frageKi({ konto, token }, modell, paket, bekannt, fetchImp
         { role: 'system', content: SYSTEM },
         { role: 'user', content: JSON.stringify({ bekannt, meldungen: paket }) },
       ],
-      response_format: { type: 'json_schema', json_schema: SCHEMA },
+      response_format: { type: 'json_schema', json_schema: schemaFuer(paket.length) },
       max_tokens: 4000,
       temperature: 0.2,
     }),
@@ -81,6 +87,8 @@ const MITTEILUNG = /announc|confirm|official|statement|renew|greenlit|has set|is
 // Ein Ausblick ohne Zeitangabe ("Der Film wird veröffentlicht") sagt nichts.
 const ZEITANGABE = /\d|januar|februar|märz|april|\bmai\b|juni|juli|august|september|oktober|november|dezember|frühjahr|sommer|herbst|winter|nächste[ns]? (jahr|monat|woche)|weihnacht/i;
 
+const MAX_VERSUCHE = 3;
+
 const text = (w) => (typeof w === 'string' ? w.trim() : '');
 
 /**
@@ -89,7 +97,12 @@ const text = (w) => (typeof w === 'string' ? w.trim() : '');
  */
 export async function ordneEin(meldungen, einstellungen, zugang, fetchImpl = fetch) {
   const { modell, maxMeldungenProLauf, proAnfrage } = einstellungen;
-  const offen = meldungen.filter((m) => m.vorlaeufig && !m.verworfen).slice(0, maxMeldungenProLauf);
+  for (const m of meldungen) if (m.ausblick && !ZEITANGABE.test(m.ausblick)) m.ausblick = '';
+  // Erfolglose Versuche rücken ans Ende, nach drei bleibt die Meldung wie sie ist.
+  const offen = meldungen
+    .filter((m) => m.vorlaeufig && !m.verworfen && (m.versuche ?? 0) < MAX_VERSUCHE)
+    .sort((a, b) => (a.versuche ?? 0) - (b.versuche ?? 0))
+    .slice(0, maxMeldungenProLauf);
   let fehler = null;
   let status = null;
 
@@ -113,6 +126,7 @@ export async function ordneEin(meldungen, einstellungen, zugang, fetchImpl = fet
       status = e.status ?? null;
       // Zugang abgelehnt oder Tageskontingent verbraucht: nicht weiter anfragen.
       if ([401, 403, 429].includes(status)) break;
+      for (const m of paket) m.versuche = (m.versuche ?? 0) + 1;
       continue;
     }
     for (const r of ergebnisse) {
@@ -150,6 +164,7 @@ export async function ordneEin(meldungen, einstellungen, zugang, fetchImpl = fet
         spoiler: m.spoiler || r.spoiler === true,
       });
     }
+    for (const m of paket) if (m.vorlaeufig) m.versuche = (m.versuche ?? 0) + 1;
   }
   return { fehler, status };
 }
