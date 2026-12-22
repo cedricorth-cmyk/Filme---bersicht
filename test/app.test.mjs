@@ -124,7 +124,7 @@ test('KI-Einordnung: jede Meldung nur einmal, "Bestätigt" nur mit Stelle aus de
     const anfrage = JSON.parse(body);
     assert.deepEqual(anfrage.response_format.json_schema, SCHEMA);
     const { meldungen } = JSON.parse(anfrage.messages[1].content);
-    const ergebnis = meldungen.map((m) => kiAntwort({ id: m.id, offiziell_von: 'Erfundenes Studio' }));
+    const ergebnis = meldungen.map((m) => kiAntwort({ id: m.id, offiziell_von: 'Erfundenes Studio', ausblick: 'Der Film wird veröffentlicht.' }));
     return new Response(JSON.stringify({ result: { response: { meldungen: ergebnis } } }));
   };
   const liste = einzeln('Neuer Film angekündigt', 'https://x.test/a');
@@ -132,6 +132,7 @@ test('KI-Einordnung: jede Meldung nur einmal, "Bestätigt" nur mit Stelle aus de
   await ordneEin(liste, config.ki, ZUGANG, cloudflare);
   assert.equal(aufrufe, 1);
   assert.equal(liste[0].status, 'berichtet');
+  assert.equal(liste[0].ausblick, '');
   assert.equal(liste[0].titelDe, 'Titel');
   assert.equal(liste[0].vorlaeufig, false);
 });

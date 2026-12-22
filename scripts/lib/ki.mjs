@@ -69,11 +69,17 @@ export async function frageKi({ konto, token }, modell, paket, bekannt, fetchImp
     throw Object.assign(new Error(`Cloudflare AI: HTTP ${antwort.status}${grund ? ` (${grund})` : ''}`), { status: antwort.status });
   }
   const { result } = await antwort.json();
+  if (result?.usage) console.log(`KI: ${result.usage.prompt_tokens} Tokens rein, ${result.usage.completion_tokens} raus`);
   // Je nach Modell kommt ein Objekt oder JSON als Text.
   const inhalt = typeof result?.response === 'string' ? JSON.parse(result.response) : result?.response;
   if (!Array.isArray(inhalt?.meldungen)) throw new Error('Cloudflare AI: Antwort ohne Meldungen');
   return inhalt.meldungen;
 }
+
+// "Bestätigt" nur, wenn der Quelltext eine Mitteilung erkennen lässt.
+const MITTEILUNG = /announc|confirm|official|statement|renew|greenlit|has set|is getting|bestätigt|offiziell|angekündigt|verkündet|mitgeteilt|verlängert|gibt bekannt/i;
+// Ein Ausblick ohne Zeitangabe ("Der Film wird veröffentlicht") sagt nichts.
+const ZEITANGABE = /\d|januar|februar|märz|april|\bmai\b|juni|juli|august|september|oktober|november|dezember|frühjahr|sommer|herbst|winter|nächste[ns]? (jahr|monat|woche)|weihnacht/i;
 
 const text = (w) => (typeof w === 'string' ? w.trim() : '');
 
@@ -84,22 +90,21 @@ const text = (w) => (typeof w === 'string' ? w.trim() : '');
 export async function ordneEin(meldungen, einstellungen, zugang, fetchImpl = fetch) {
   const { modell, maxMeldungenProLauf, proAnfrage } = einstellungen;
   const offen = meldungen.filter((m) => m.vorlaeufig && !m.verworfen).slice(0, maxMeldungenProLauf);
-  const nachId = new Map(meldungen.map((m) => [m.id, m]));
   let fehler = null;
   let status = null;
 
   for (let i = 0; i < offen.length; i += proAnfrage) {
     const paket = offen.slice(i, i + proAnfrage);
-    const bekannt = meldungen
-      .filter((m) => !m.vorlaeufig && !m.verworfen)
-      .slice(0, 25)
-      .map((m) => ({ id: m.id, titel: m.titelDe }));
+    const bekannte = meldungen.filter((m) => !m.vorlaeufig && !m.verworfen).slice(0, 25);
+    // Kurze Kennungen: lange ids schreibt das Modell gern falsch zurück.
+    const kennung = new Map([...paket.map((m, n) => [`${n + 1}`, m]), ...bekannte.map((m, n) => [`b${n + 1}`, m])]);
+    const bekannt = bekannte.map((m, n) => ({ id: `b${n + 1}`, titel: m.titelDe }));
     let ergebnisse;
     try {
       ergebnisse = await frageKi(
         zugang,
         modell,
-        paket.map((m) => ({ id: m.id, quelle: m.links[0].quelle, titel: m.titel, anriss: m.anriss ?? '' })),
+        paket.map((m, n) => ({ id: `${n + 1}`, quelle: m.links[0].quelle, titel: m.titel, anriss: m.anriss ?? '' })),
         bekannt,
         fetchImpl,
       );
@@ -110,11 +115,10 @@ export async function ordneEin(meldungen, einstellungen, zugang, fetchImpl = fet
       if ([401, 403, 429].includes(status)) break;
       continue;
     }
-    const imPaket = new Set(paket.map((m) => m.id));
     for (const r of ergebnisse) {
-      const m = nachId.get(r?.id);
+      const m = kennung.get(String(r?.id));
       // Unvollständige Antworten: Meldung bleibt vorläufig und kommt später erneut dran.
-      if (!m || !imPaket.has(r.id) || !m.vorlaeufig) continue;
+      if (!m || !paket.includes(m) || !m.vorlaeufig) continue;
       if (!text(r.titel_de) || !STATUS_WERTE.includes(r.status)) continue;
       m.vorlaeufig = false;
       if (r.verwerfen === true) {
@@ -122,7 +126,7 @@ export async function ordneEin(meldungen, einstellungen, zugang, fetchImpl = fet
         continue;
       }
       // Zusammenlegen nur, wenn die Originalüberschriften dieselben Namen nennen.
-      const ziel = nachId.get(r.doppelt_zu);
+      const ziel = kennung.get(String(r.doppelt_zu));
       if (ziel && ziel !== m && !ziel.verworfen && gleicheNamen(ziel, m)) {
         verschmelze(ziel, m);
         m.verworfen = true;
@@ -130,7 +134,8 @@ export async function ordneEin(meldungen, einstellungen, zugang, fetchImpl = fet
       }
       // "Bestätigt" nur, wenn die genannte Stelle wirklich im Quelltext vorkommt.
       const stelle = text(r.offiziell_von).toLowerCase();
-      const belegt = stelle.length > 2 && `${m.titel} ${m.anriss ?? ''}`.toLowerCase().includes(stelle);
+      const quelltext = `${m.titel} ${m.anriss ?? ''}`;
+      const belegt = stelle.length > 2 && quelltext.toLowerCase().includes(stelle) && MITTEILUNG.test(quelltext);
       const ausblick = text(r.ausblick);
       Object.assign(m, {
         titelDe: text(r.titel_de),
@@ -138,7 +143,7 @@ export async function ordneEin(meldungen, einstellungen, zugang, fetchImpl = fet
         zusammenfassung: m.anriss ? text(r.zusammenfassung) : '',
         status: r.status === 'bestaetigt' && !belegt ? 'berichtet' : r.status,
         grundlage: text(r.grundlage) || m.grundlage,
-        ausblick: /abzuwarten|bleibt offen|unklar|nicht (bekannt|absehbar)/i.test(ausblick) ? '' : ausblick,
+        ausblick: ZEITANGABE.test(ausblick) ? ausblick : '',
         kategorie: ['film', 'serie', 'branche'].includes(r.kategorie) ? r.kategorie : m.kategorie,
         medium: ['film', 'serie'].includes(r.medium) ? r.medium : m.medium,
         wichtigkeit: Number.isInteger(r.wichtigkeit) ? Math.min(5, Math.max(1, r.wichtigkeit)) : undefined,
