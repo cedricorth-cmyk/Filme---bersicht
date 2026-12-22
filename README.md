@@ -9,11 +9,9 @@ Der ursprüngliche Auftrag steht in [PROMPT.md](PROMPT.md).
 |---|---|---|
 | Heute wichtig, Branche, Ausblick | **echte** Meldungen aus 5 RSS-Feeds, vorläufig nach Regeln eingeordnet, Originalsprache | Claude: deutsche Zusammenfassung, Einordnung, Dubletten auch über Sprachen |
 | Filme, Serien | Simulation (erfundene Titel, "Beispiel") | TMDB: Termine, Trailer, Anbieter in Deutschland |
-| Fan-Talk | Simulation, dazu echte Einstiegslinks und Artikel | Reddit und/oder YouTube |
+| Fan-Talk | Einstiegslinks, Filme und Artikel je Reihe, keine erfundenen Beiträge | Reddit und/oder YouTube |
 
-Ohne Claude-Schlüssel stehen im Ausblick zusätzlich vier erfundene Beispiele, damit alle Kennzeichnungen sichtbar sind.
-
-Die Anbindungen an TMDB, Claude, Reddit und YouTube sind nur mit nachgestellten Antworten getestet, noch nicht mit echten Schlüsseln.
+TMDB läuft mit echtem Schlüssel. Claude, Reddit und YouTube sind nur mit nachgestellten Antworten getestet.
 
 ## Starten
 

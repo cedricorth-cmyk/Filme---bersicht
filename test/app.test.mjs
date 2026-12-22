@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { aktualisiere } from '../scripts/lib/aktualisiere.mjs';
 import { ordneEin, SCHEMA } from '../scripts/lib/claude.mjs';
-import { aehnlich, fuehreZusammen, leseFeed, regelEinordnung, reihenVon } from '../scripts/lib/news.mjs';
-import { heute, passt, sichereUrl, teileStarts } from '../site/logik.js';
+import { aehnlich, fuehreZusammen, istRauschen, leseFeed, regelEinordnung, reihenVon } from '../scripts/lib/news.mjs';
+import { heute, passt, sichereUrl, teileStarts, wann } from '../site/logik.js';
 
 const config = JSON.parse(await readFile(new URL('../config.json', import.meta.url), 'utf8'));
 const JETZT = new Date('2026-12-22T12:00:00Z');
@@ -49,17 +49,21 @@ test('vergangene Termine wandern von "Demnächst" zu "Neu"', () => {
 });
 
 test('Filter und URL-Prüfung', () => {
-  assert.ok(passt({ titel: 'Dune', reihen: ['dune'], medium: 'film' }, { reihe: 'dune', art: 'film', suche: 'dun' }));
-  assert.ok(!passt({ titel: 'Dune', reihen: ['dune'], medium: 'film' }, { art: 'serie' }));
+  assert.ok(passt({ titel: 'Dune', reihen: ['dune'] }, { reihe: 'dune', suche: 'dun' }));
+  assert.ok(!passt({ titel: 'Dune', reihen: ['dune'] }, { reihe: 'marvel' }));
+  assert.equal(wann('2026-12-23', '2026-12-22'), 'Morgen');
+  assert.equal(wann('2026-12-27', '2026-12-22'), 'in 5 Tagen');
   assert.equal(sichereUrl('data:text/html,x'), null);
 });
 
-test('ohne Schlüssel: Simulation ist markiert, Anrisstexte werden nicht veröffentlicht', async () => {
+test('ohne Schlüssel: Simulation ist markiert, nichts Erfundenes im Fan-Talk, Anrisstexte werden nicht veröffentlicht', async () => {
   const d = await aktualisiere({ config, env: {}, alt: null, jetzt: JETZT, fetchImpl: nurFeeds });
-  for (const b of [d.filme, d.serien, d.fantalk]) {
+  for (const b of [d.filme, d.serien]) {
     assert.equal(b.simuliert, true);
     assert.ok(b.items.length && b.items.every((i) => i.beispiel));
   }
+  assert.deepEqual(d.fantalk.items, []);
+  assert.ok(d.ausblick.items.every((i) => !i.beispiel));
   assert.equal(d.news.length, 1);
   assert.ok(!JSON.stringify(d).includes('GEHEIMER ANRISS'));
 });
@@ -71,7 +75,7 @@ test('fällt alles aus, bleibt der letzte Stand mit Hinweis sichtbar', async () 
   const d = await aktualisiere({ config, env, alt, jetzt: JETZT, fetchImpl: async () => antwort('', false, 500) });
   assert.equal(d.news.length, 1);
   assert.match(d.stand.news.hinweis, /Nicht erreichbar/);
-  assert.deepEqual(d.filme.items, [{ id: 'echt' }]);
+  assert.deepEqual(d.filme.items.map((i) => i.id), ['echt']);
   assert.match(d.filme.hinweis, /letzte Stand/);
   assert.ok(!JSON.stringify(d).includes('geheim123'));
 });
@@ -82,10 +86,10 @@ test('mit Schlüsseln werden TMDB, Reddit und YouTube abgefragt', async () => {
     if (u.host === 'api.themoviedb.org') {
       if (u.pathname.startsWith('/3/discover')) return antwort({ results: [{ id: 1 }] });
       return antwort({
-        title: 'T', name: 'S', seasons: [{ season_number: 2, air_date: '2026-12-30' }],
+        title: 'Avengers: Doomsday', name: 'S', overview: 'o', seasons: [{ season_number: 2, air_date: '2026-12-30' }],
         release_dates: { results: [{ iso_3166_1: 'DE', release_dates: [{ type: 3, release_date: '2026-12-18T00:00:00Z' }] }] },
         videos: { results: [{ site: 'YouTube', type: 'Trailer', iso_639_1: 'de', key: 'k' }] },
-        'watch/providers': { results: { DE: { flatrate: [{ provider_name: 'P' }] } } },
+        'watch/providers': { results: { DE: { flatrate: [{ provider_name: 'Netflix' }, { provider_name: 'Netflix Standard with Ads' }] } } },
       });
     }
     if (u.pathname.endsWith('access_token')) return antwort({ access_token: 't' });
@@ -98,6 +102,8 @@ test('mit Schlüsseln werden TMDB, Reddit und YouTube abgefragt', async () => {
   assert.equal(d.filme.hinweis, null);
   assert.equal(d.filme.items.find((f) => f.art === 'kino').start, '2026-12-18');
   assert.equal(d.serien.items[0].staffel, 2);
+  assert.deepEqual(d.serien.items[0].anbieter, ['Netflix']);
+  assert.deepEqual(d.filme.items[0].reihen, ['marvel']);
   assert.equal(d.fantalk.hinweis, null);
   assert.deepEqual([...new Set(d.fantalk.items.map((i) => i.quelle))].sort(), ['Reddit', 'YouTube']);
 });
@@ -122,4 +128,18 @@ test('KI-Einordnung: jede Meldung nur einmal, "Bestätigt" braucht eine offiziel
   assert.equal(aufrufe, 1);
   assert.equal(liste[0].status, 'berichtet');
   assert.equal(liste[0].vorlaeufig, false);
+});
+
+test('Dubletten aus echten Überschriften werden erkannt, verschiedene Geschichten nicht', () => {
+  assert.ok(aehnlich('Taylor Sheridan Refuses to Attend Premieres in Los Angeles Because of Hollywood’s ‘Corrupting’ Influence', 'Taylor Sheridan Refuses to Attend His Own L.A. Premieres Over City’s “Corrupting” Nature'));
+  assert.ok(aehnlich('Lionsgate Used AI to Redub ‘Michael’ After Third Act Was Retooled', 'Revealed: Lionsgate Used AI Dubbing To Retune ‘Michael’ After Third Act Was Junked'));
+  assert.ok(!aehnlich('Box Office: Jumanji to Battle Avengers: Doomsday and Dune 3 at Christmas', 'Avengers: Doomsday Crosses $1B as Record Monday Box Office Tops Spider-Man'));
+});
+
+test('Füller fliegen raus, auch aus dem gespeicherten Stand', () => {
+  assert.ok(istRauschen('Vor 33 Jahren brauchte Spielberg nur ein Glas Wasser'));
+  assert.ok(istRauschen('Donald Trump Picks Next White House Communications Director'));
+  assert.ok(!istRauschen('"Obsession"-Macher lehnte ein Millionen-Angebot ab'));
+  const alt = [{ id: 'a', titel: 'Dieser Subwoofer lohnt sich', datum: JETZT.toISOString(), vorlaeufig: true, reihen: [], links: [{ quelle: 'FILMSTARTS', url: 'https://x.test/1', titel: 't' }] }];
+  assert.deepEqual(fuehreZusammen(alt, [], { ...config.news, reihen: config.reihen, jetzt: JETZT }), []);
 });

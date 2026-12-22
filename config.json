@@ -7,14 +7,14 @@
   "news": {
     "maxAlterTage": 7,
     "maxEintraege": 700,
-    "ausgeschlosseneKategorien": ["Music", "Music News", "Sports", "Politics", "Lifestyle", "Style", "Concert Reviews", "Theater", "Books"]
+    "ausgeschlosseneKategorien": ["Music", "Music News", "Sports", "Politics", "Lifestyle", "Style", "Concert Reviews", "Theater", "Books", "Broadway", "Legit", "Election"]
   },
   "feeds": [
     { "name": "Variety", "url": "https://variety.com/feed/", "sprache": "en", "typ": "fachpresse" },
     { "name": "Deadline", "url": "https://deadline.com/feed/", "sprache": "en", "typ": "fachpresse" },
     { "name": "The Hollywood Reporter", "url": "https://www.hollywoodreporter.com/feed/", "sprache": "en", "typ": "fachpresse" },
-    { "name": "FILMSTARTS", "url": "https://www.filmstarts.de/rss/nachrichten.xml", "sprache": "de", "typ": "portal" },
-    { "name": "Serienjunkies", "url": "https://www.serienjunkies.de/news/rssfeed.xml", "sprache": "de", "typ": "portal" }
+    { "name": "FILMSTARTS", "url": "https://www.filmstarts.de/rss/nachrichten.xml", "sprache": "de", "typ": "fachpresse" },
+    { "name": "Serienjunkies", "url": "https://www.serienjunkies.de/news/rssfeed.xml", "sprache": "de", "typ": "fachpresse" }
   ],
   "reihen": [
     {
@@ -32,7 +32,7 @@
     {
       "id": "marvel",
       "name": "Marvel",
-      "stichwoerter": ["marvel", "avengers", "mcu", "doomsday", "secret wars", "spider-man", "x-men"],
+      "stichwoerter": ["marvel", "avengers", "mcu", "doomsday", "secret wars", "spider-man", "x-men", "fantastic four", "deadpool", "wolverine", "thunderbolts", "daredevil"],
       "subreddit": "marvelstudios",
       "youtubeSuche": "Avengers Doomsday Reaktion Fan Talk",
       "einstiege": [

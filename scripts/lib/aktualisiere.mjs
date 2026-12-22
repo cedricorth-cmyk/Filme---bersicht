@@ -3,11 +3,11 @@ import * as beispiele from './beispiele.mjs';
 import { ordneEin } from './claude.mjs';
 import { holeReddit, holeYoutube, redditToken } from './fans.mjs';
 import { holeText } from './http.mjs';
-import { fuehreZusammen, heuteWichtig, istFilmOderSerie, leseFeed } from './news.mjs';
+import { fuehreZusammen, heuteWichtig, istFilmOderSerie, leseFeed, reihenVon } from './news.mjs';
 import { holeFilme, holeSerien, tmdbClient } from './tmdb.mjs';
 
 const AUSBLICK_WOERTER =
-  /release date|sets? .*(date|premiere)|premieres|renewed|renews|sequel|season \d|2027|2028|startet|fortsetzung|verlängert|verschoben|in talks|eyeing/i;
+  /release date|sets? .{0,30}date|renewed|renews|sequel|season \d|first trailer|in talks|eyeing|kinostart|erste[rn]? trailer|fortsetzung|verlängert|verschoben|staffel \d|(startet|kommt) .{0,20}(2027|2028)/i;
 
 /**
  * Holt einen Bereich neu. Ohne Schlüssel: Simulation. Bei Fehler bleibt der
@@ -53,7 +53,8 @@ export async function aktualisiere({ config, env, alt, jetzt = new Date(), fetch
   quellen.sort((a, b) => a.name.localeCompare(b.name));
   neu.sort((a, b) => a.datum.localeCompare(b.datum) || a.url.localeCompare(b.url));
 
-  const meldungen = fuehreZusammen(alt?.news ?? [], neu, { ...config.news, reihen: config.reihen, jetzt });
+  const quellenTypen = new Map(config.feeds.map((f) => [f.name, f.typ]));
+  const meldungen = fuehreZusammen(alt?.news ?? [], neu, { ...config.news, reihen: config.reihen, quellenTypen, jetzt });
   const kiAktiv = Boolean(env.ANTHROPIC_API_KEY || claudeClient);
   let kiHinweis = null;
   if (kiAktiv) {
@@ -78,12 +79,18 @@ export async function aktualisiere({ config, env, alt, jetzt = new Date(), fetch
     holen: () => holeSerien(tmdb, tag), simuliere: () => beispiele.beispielSerien(tag),
   });
 
+  // Reihen auch bei Titeln erkennen ("Avengers" gehört zu Marvel).
+  for (const eintrag of [...filme.items, ...serien.items]) {
+    eintrag.reihen = reihenVon({ titel: `${eintrag.titel} ${eintrag.originaltitel ?? ''}` }, config.reihen);
+  }
+
   // --- Fan-Talk ---
   const reddit = Boolean(env.REDDIT_CLIENT_ID && env.REDDIT_CLIENT_SECRET);
   const youtube = Boolean(env.YOUTUBE_API_KEY);
   const fantalk = await bereich({
     name: 'Fan-Talk', aktiv: reddit || youtube, alt: alt?.fantalk, jetzt,
-    simuliere: () => beispiele.beispielFantalk(jetzt.getTime(), config.reihen),
+    // Ohne Zugang keine erfundenen Beiträge, die Oberfläche zeigt einen Hinweis.
+    simuliere: () => [],
     holen: async () => {
       const token = reddit ? await redditToken(env.REDDIT_CLIENT_ID, env.REDDIT_CLIENT_SECRET, fetchImpl) : null;
       const teile = [];
@@ -98,7 +105,7 @@ export async function aktualisiere({ config, env, alt, jetzt = new Date(), fetch
   // --- Ausblick ---
   const ausblick = sichtbar
     .filter((m) => (m.vorlaeufig ? AUSBLICK_WOERTER.test(m.titel) : m.ausblick))
-    .slice(0, 12)
+    .slice(0, 18)
     .map((m) => ({
       id: `ausblick-${m.id}`,
       status: m.status,
@@ -112,7 +119,6 @@ export async function aktualisiere({ config, env, alt, jetzt = new Date(), fetch
       reihen: m.reihen,
       medium: m.medium,
     }));
-  if (!kiAktiv) ausblick.push(...beispiele.beispielAusblick(jetzt.getTime()));
 
   return {
     erstellt: jetzt.toISOString(),

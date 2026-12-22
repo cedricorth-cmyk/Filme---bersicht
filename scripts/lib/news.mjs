@@ -42,8 +42,15 @@ export function leseFeed(xml, feed) {
     .filter(Boolean);
 }
 
+// Werbung, Rückblick-Füller, Podcasts sowie Politik und Theater.
+const RAUSCHEN =
+  /schnäppchen|geschenk|zum (best|tiefst)?preis|subwoofer|soundbar|beamer|heimkino|\blego\b|gewinnspiel|podcast|sendetermine|^"?.{0,90}\bvor \d+ jahren\b|white house|congress|senate|\bbroadway\b|west end/i;
+
+export const istRauschen = (titel) => RAUSCHEN.test(titel);
+
 export function istFilmOderSerie(meldung, ausgeschlossen) {
-  if (meldung.sprache === 'de') return true;
+  if (istRauschen(meldung.titel)) return false;
+  if (meldung.sprache === 'de') return !meldung.kategorien.includes('Reportagen');
   const pfad = new URL(meldung.url).pathname;
   if (/\/(music|sports|politics|lifestyle|lists\/best-concerts)/.test(pfad)) return false;
   return !meldung.kategorien.some((k) => ausgeschlossen.includes(k));
@@ -56,25 +63,30 @@ export function reihenVon(meldung, reihen) {
     .map((r) => r.id);
 }
 
-const SPOILER = /spoiler|ending explained|post-credits|credits scene|ende erklärt|abspann|who dies|wer stirbt|death scene/i;
+const SPOILER = /spoiler|ending explained|post-credits|post-credit|credits scene|ende erklärt|finale erklärt|abspann|wirklich überlebt|who dies|wer stirbt|death scene/i;
 const GERUECHT = /rumou?r|reportedly|allegedly|in talks|eyeing|circling|gerücht|angeblich|offenbar|soll(en)? /i;
-const BRANCHE = /box office|kinokasse|milliarde|million(en)? dollar|merger|acqui|übernahme|layoffs|ceo|studio|streaming|ratings|quote|oscar|golden globe|emmy|release date|verschoben|casting|joins|besetzung/i;
-const SERIE = /\/tv\/|\bseries\b|\bseason\b|\bserie\b|staffel|\/serien\//i;
+const BRANCHE = /box office|kinokasse|milliarde|billion|\$\d+(\.\d+)?[mb]\b|merger|acqui|übernahme|layoffs|buyout|\bceo\b|rights|oscar|golden globe|emmy|critics|award|release date|verschoben|strike|ratings|zuschauer|views\b|casting|\bjoins\b|besetzung|lionsgate|paramount|skydance|warner bros/i;
+const SERIE = /\/tv\/|\bseries\b|\bseason\b|serie|staffel|folgen|showrunner|sitcom/i;
+const FILM = /\/film\/|\/movies\/|\bfilm|kino|movie|box office/i;
 
 /** Vorläufige Einordnung nach Regeln, solange kein Claude-Schlüssel hinterlegt ist. */
 export function regelEinordnung(meldung) {
-  const text = `${meldung.titel} ${meldung.url}`;
-  const geruecht = GERUECHT.test(meldung.titel);
-  const status = geruecht ? 'geruecht' : meldung.quellenTyp === 'fachpresse' ? 'berichtet' : 'offen';
+  const { titel, url = '' } = meldung;
+  const geruecht = GERUECHT.test(titel);
+  const medium = SERIE.test(titel)
+    ? 'serie'
+    : FILM.test(titel) || FILM.test(url)
+      ? 'film'
+      : SERIE.test(url) || /\/serien\//.test(url)
+        ? 'serie'
+        : 'film';
   return {
-    status,
+    status: geruecht ? 'geruecht' : meldung.quellenTyp === 'fachpresse' ? 'berichtet' : 'offen',
     vorlaeufig: true,
-    grundlage: geruecht
-      ? `Formulierung der Überschrift von ${meldung.quelle} deutet auf Unbestätigtes hin.`
-      : `Meldung von ${meldung.quelle}.`,
-    kategorie: BRANCHE.test(text) ? 'branche' : SERIE.test(text) ? 'serie' : 'film',
-    medium: SERIE.test(text) ? 'serie' : 'film',
-    spoiler: SPOILER.test(meldung.titel),
+    grundlage: geruecht ? `Die Überschrift von ${meldung.quelle} klingt nach Unbestätigtem.` : `Meldung von ${meldung.quelle}.`,
+    kategorie: BRANCHE.test(titel) ? 'branche' : medium,
+    medium,
+    spoiler: SPOILER.test(titel),
   };
 }
 
@@ -91,12 +103,21 @@ export function woerter(titel) {
   );
 }
 
+// Kommen in vielen verschiedenen Geschichten vor und beweisen allein nichts.
+const HAEUFIG = new Set('box office avengers doomsday dune marvel netflix disney amazon prime video sci trailer film movie series season staffel serie record weekend christmas kino bei auf'.split(' '));
+
+// Sammel- und Tipp-Artikel klingen gleich, handeln aber von Verschiedenem.
+const SAMMEL = /watchlist|serienstarts|ranking|^neu (bei|auf|im)|diese \d+|^the best|\d+ (best|performances)/i;
+
 export function aehnlich(a, b) {
+  if (a !== b && (SAMMEL.test(a) || SAMMEL.test(b))) return false;
   const x = woerter(a);
   const y = woerter(b);
-  if (x.size < 3 || y.size < 3) return false;
-  const schnitt = [...x].filter((w) => y.has(w)).length;
-  return schnitt / (x.size + y.size - schnitt) >= 0.5;
+  const gemeinsam = [...x].filter((w) => y.has(w));
+  const schnitt = gemeinsam.length;
+  const eigene = gemeinsam.filter((w) => !HAEUFIG.has(w)).length;
+  if (schnitt >= 4 && eigene >= 2 && schnitt / Math.min(x.size, y.size) >= 0.4) return true;
+  return x.size >= 3 && y.size >= 3 && schnitt / (x.size + y.size - schnitt) >= 0.5;
 }
 
 export function verschmelze(ziel, weitere) {
@@ -105,8 +126,36 @@ export function verschmelze(ziel, weitere) {
   }
 }
 
+const nahBeieinander = (a, b) => Math.abs(new Date(a.datum) - new Date(b.datum)) < 48 * 3600_000;
+const gleicheGeschichte = (a, b) =>
+  nahBeieinander(a, b) && a.links.some((l) => b.links.some((k) => aehnlich(l.titel, k.titel)));
+
+/**
+ * Wendet die aktuellen Regeln auch auf den gespeicherten Stand an: Füller raus,
+ * vorläufige Einordnung neu, Dubletten zusammen.
+ */
+function bereinige(liste, reihen, quellenTypen) {
+  const behalten = [];
+  for (const m of liste) {
+    if (m.vorlaeufig) {
+      if (istRauschen(m.titel)) continue;
+      m.quellenTyp = quellenTypen.get(m.links[0].quelle) ?? m.quellenTyp;
+      m.reihen = reihenVon(m, reihen);
+      Object.assign(m, regelEinordnung({ ...m, url: m.links[0].url, quelle: m.links[0].quelle }));
+    }
+    const gleich = !m.verworfen && behalten.find((b) => !b.verworfen && gleicheGeschichte(b, m));
+    if (gleich) {
+      verschmelze(gleich, m);
+      gleich.reihen = [...new Set([...gleich.reihen, ...m.reihen])];
+    } else {
+      behalten.push(m);
+    }
+  }
+  return behalten;
+}
+
 /** Führt neue Meldungen mit dem letzten Stand zusammen, ohne Dubletten. */
-export function fuehreZusammen(alt, neu, { jetzt = new Date(), maxAlterTage, maxEintraege, reihen }) {
+export function fuehreZusammen(alt, neu, { jetzt = new Date(), maxAlterTage, maxEintraege, reihen, quellenTypen = new Map() }) {
   const ergebnis = structuredClone(alt);
   const bekannt = new Map(ergebnis.flatMap((m) => m.links.map((l) => [l.url, m])));
   for (const meldung of neu) {
@@ -116,16 +165,6 @@ export function fuehreZusammen(alt, neu, { jetzt = new Date(), maxAlterTage, max
       if (vorhanden.vorlaeufig && !vorhanden.anriss) vorhanden.anriss = meldung.anriss;
       continue;
     }
-    const link = { quelle: meldung.quelle, url: meldung.url, titel: meldung.titel, datum: meldung.datum };
-    const gleich = ergebnis.find(
-      (m) => Math.abs(new Date(m.datum) - new Date(meldung.datum)) < 48 * 3600_000 &&
-        m.links.some((l) => aehnlich(l.titel, meldung.titel)),
-    );
-    if (gleich) {
-      verschmelze(gleich, { links: [link] });
-      bekannt.set(meldung.url, gleich);
-      continue;
-    }
     const eintrag = {
       id: meldung.id,
       titel: meldung.titel,
@@ -133,7 +172,7 @@ export function fuehreZusammen(alt, neu, { jetzt = new Date(), maxAlterTage, max
       datum: meldung.datum,
       quellenTyp: meldung.quellenTyp,
       reihen: reihenVon(meldung, reihen),
-      links: [link],
+      links: [{ quelle: meldung.quelle, url: meldung.url, titel: meldung.titel, datum: meldung.datum }],
       anriss: meldung.anriss,
       ...regelEinordnung(meldung),
     };
@@ -141,31 +180,41 @@ export function fuehreZusammen(alt, neu, { jetzt = new Date(), maxAlterTage, max
     bekannt.set(meldung.url, eintrag);
   }
   const grenze = jetzt.getTime() - maxAlterTage * 86_400_000;
-  return ergebnis
+  const aktuell = ergebnis
     .filter((m) => new Date(m.datum).getTime() >= grenze)
+    // Deutsche Überschrift zuerst, damit sie beim Zusammenlegen gewinnt.
+    .sort((a, b) => (a.sprache === 'de' ? 0 : 1) - (b.sprache === 'de' ? 0 : 1) || a.datum.localeCompare(b.datum));
+  return bereinige(aktuell, reihen, quellenTypen)
     .sort((a, b) => b.datum.localeCompare(a.datum))
     .slice(0, maxEintraege);
 }
 
-/** Die 8 wichtigsten Meldungen: mehrere Quellen, große Reihen, Aktualität. */
+const GEWICHTIG = /box office|milliarde|billion|rekord|record|erste[rn]? trailer|first trailer|release date|kinostart|verschoben|renew|verlängert|fortsetzung|sequel|acqui|übernahme|merger|oscar|golden globe|\bdies\b|verstorben|ist tot/i;
+const BEILAEUFIG = /review|kritik:|^neu (bei|auf)|^i[’']|^i\b|exclusive|ranking|^the best|\d+ (best|performances)|geheimtipp|filmtipp|kostenlos|watchlist/i;
+
+/** Die 8 wichtigsten Meldungen: mehrere Quellen, Gewicht der Nachricht, Aktualität. */
 export function heuteWichtig(meldungen, jetzt = new Date(), anzahl = 8) {
   const punkte = (m) => {
     const stunden = (jetzt - new Date(m.datum)) / 3600_000;
+    const titel = m.titelDe ?? m.titel;
     return (
-      (m.wichtigkeit ?? (m.kategorie === 'branche' ? 3 : 2)) * 2 +
-      (m.links.length - 1) * 4 +
-      (m.reihen.length ? 3 : 0) +
+      (m.wichtigkeit ?? (GEWICHTIG.test(titel) ? 4 : BEILAEUFIG.test(titel) ? 0 : 2)) * 2 +
+      (m.links.length - 1) * 5 +
+      (m.reihen.length ? 2 : 0) +
       Math.max(0, 36 - stunden) / 6
     );
   };
   const proQuelle = new Map();
+  const proReihe = new Map();
+  const zaehle = (karte, k) => karte.set(k, (karte.get(k) ?? 0) + 1).get(k);
   return [...meldungen]
     .sort((a, b) => punkte(b) - punkte(a))
     .filter((m) => {
-      const quelle = m.links[0].quelle;
-      const n = proQuelle.get(quelle) ?? 0;
-      proQuelle.set(quelle, n + 1);
-      return n < 3;
+      if ((proQuelle.get(m.links[0].quelle) ?? 0) >= 3) return false;
+      if (m.reihen.some((r) => (proReihe.get(r) ?? 0) >= 3)) return false;
+      zaehle(proQuelle, m.links[0].quelle);
+      m.reihen.forEach((r) => zaehle(proReihe, r));
+      return true;
     })
     .slice(0, anzahl)
     .map((m) => m.id);

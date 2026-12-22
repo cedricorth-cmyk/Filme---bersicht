@@ -2,56 +2,83 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0d0f14">
+  <meta name="apple-mobile-web-app-title" content="Vorspann">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <title>Vorspann – Film &amp; Serien im Überblick</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header>
     <div class="kopf">
-      <h1><span class="marke">Vorspann</span> <small>Filme &amp; Serien im Überblick</small></h1>
-      <p id="stand" class="leise" aria-live="polite">Lädt …</p>
+      <h1><a href="#heute">Vorspann</a></h1>
+      <nav aria-label="Bereiche">
+        <a href="#heute"><span aria-hidden="true">⭐</span>Heute</a>
+        <a href="#filme"><span aria-hidden="true">🎬</span>Filme</a>
+        <a href="#serien"><span aria-hidden="true">📺</span>Serien</a>
+        <a href="#branche"><span aria-hidden="true">📈</span>Branche</a>
+        <a href="#fantalk"><span aria-hidden="true">💬</span>Fan-Talk</a>
+        <a href="#ausblick"><span aria-hidden="true">🔭</span>Ausblick</a>
+      </nav>
+      <input id="suche" type="search" placeholder="Suchen …" aria-label="Suchen" enterkeyhint="search">
     </div>
-    <nav aria-label="Bereiche">
-      <a href="#heute">Heute</a><a href="#filme">Filme</a><a href="#serien">Serien</a><a href="#branche">Branche</a><a href="#fantalk">Fan-Talk</a><a href="#ausblick">Ausblick</a>
-    </nav>
-    <div class="filter">
-      <input id="suche" type="search" placeholder="Suchen …" aria-label="Suchen">
-      <select id="art" aria-label="Film oder Serie">
-        <option value="">Filme &amp; Serien</option>
-        <option value="film">Nur Filme</option>
-        <option value="serie">Nur Serien</option>
-      </select>
-      <select id="reihe" aria-label="Reihe"><option value="">Alle Reihen</option></select>
+    <div class="unterzeile">
+      <div id="chips" role="group" aria-label="Reihe filtern"></div>
+      <p id="stand" class="leise" aria-live="polite">Lädt …</p>
     </div>
   </header>
 
   <main>
-    <p id="demo" class="banner" hidden></p>
+    <p id="warnung" class="banner" hidden></p>
 
-    <section id="heute"><div class="titel"><h2>Heute wichtig</h2></div><div class="raster"></div></section>
-    <section id="filme"><div class="titel"><h2>Filme</h2></div>
-      <h3>Neu im Kino</h3><div class="raster poster" data-liste="kino"></div>
-      <h3>Neu im Streaming</h3><div class="raster poster" data-liste="streaming"></div>
-      <h3>Demnächst</h3><div class="raster poster" data-liste="bald"></div>
+    <section id="heute">
+      <h2>Heute wichtig</h2>
+      <div class="raster" data-liste="wichtig"></div>
+      <div class="zwischen"><h3>Gerade angelaufen</h3><a href="#filme">Alle Filme →</a></div>
+      <div class="streifen" data-liste="neu"></div>
+      <div class="zwischen"><h3>Kommt bald</h3><a href="#ausblick">Alle Termine →</a></div>
+      <div class="streifen" data-liste="bald"></div>
     </section>
-    <section id="serien"><div class="titel"><h2>Serien</h2></div>
-      <h3>Neue Serien und Staffeln</h3><div class="raster poster" data-liste="neu"></div>
-      <h3>Kommende Starts</h3><div class="raster poster" data-liste="bald"></div>
+
+    <section id="filme"><h2>Filme</h2>
+      <p class="hinweis" hidden></p>
+      <h3>Neu im Kino</h3><div class="titelraster" data-liste="kino"></div>
+      <h3>Neu für zu Hause</h3><div class="titelraster" data-liste="streaming"></div>
+      <h3>Demnächst</h3><div class="titelraster" data-liste="bald"></div>
     </section>
-    <section id="branche"><div class="titel"><h2>Branche</h2></div><div class="raster"></div></section>
-    <section id="fantalk"><div class="titel"><h2>Fan-Talk</h2></div><div class="reihen"></div></section>
-    <section id="ausblick"><div class="titel"><h2>Ausblick</h2></div><p class="leise">Was als Nächstes wahrscheinlich passiert, mit Angabe, wie sicher das ist.</p><div class="raster"></div></section>
+
+    <section id="serien"><h2>Serien</h2>
+      <p class="hinweis" hidden></p>
+      <h3>Neue Serien und Staffeln</h3><div class="titelraster" data-liste="neu"></div>
+      <h3>Kommende Starts</h3><div class="titelraster" data-liste="bald"></div>
+    </section>
+
+    <section id="branche"><h2>Branche</h2><div class="raster" data-liste="news"></div></section>
+
+    <section id="fantalk"><h2>Fan-Talk</h2><p class="hinweis" hidden></p><div class="reihen"></div></section>
+
+    <section id="ausblick"><h2>Ausblick</h2>
+      <h3>Nächste Starts</h3><ol class="termine" data-liste="termine"></ol>
+      <h3>Was sich abzeichnet</h3><div class="raster" data-liste="news"></div>
+    </section>
+
+    <p id="leer" class="leise" hidden>Nichts gefunden.</p>
   </main>
 
   <footer>
-    <p class="legende"><span class="badge bestaetigt">Bestätigt</span> offiziell mitgeteilt · <span class="badge berichtet">Berichtet</span> Fachpresse · <span class="badge geruecht">Gerücht</span> unsicher · <span class="badge fantheorie">Fan-Theorie</span> Community</p>
+    <p class="legende"><span class="badge bestaetigt">Bestätigt</span> offiziell mitgeteilt <span class="badge berichtet">Berichtet</span> Fachpresse <span class="badge geruecht">Gerücht</span> unsicher <span class="badge fantheorie">Fan-Theorie</span> Community</p>
+    <p id="ki-hinweis" hidden>Gestrichelter Rand: automatisch nach Regeln eingeordnet, noch ohne KI. Englische Meldungen bleiben vorerst im Original.</p>
     <p id="quellen"></p>
-    <p>Film- und Serienangaben: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>, Streaming-Anbieter: <a href="https://www.justwatch.com/de" target="_blank" rel="noopener">JustWatch</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Meldungen verlinken auf die Originalquelle.</p>
+    <p>Film- und Serienangaben: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>, Streaming-Anbieter: <a href="https://www.justwatch.com/de" target="_blank" rel="noopener">JustWatch</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     <p><a href="impressum.html">Impressum &amp; Datenschutz</a></p>
   </footer>
+
+  <dialog id="detail" aria-label="Details"></dialog>
   <script type="module" src="app.js"></script>
 </body>
 </html>

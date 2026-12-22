@@ -19,6 +19,27 @@ export function plusTage(tag, n) {
   return d.toISOString().slice(0, 10);
 }
 
+const kurz = (tag) => `${tag.slice(8, 10)}.${tag.slice(5, 7)}.${tag.slice(0, 4)}`;
+
+/** "Heute", "Morgen", "in 5 Tagen", sonst das Datum. */
+export function wann(start, tag = heute()) {
+  if (!start) return 'Termin offen';
+  const tage = Math.round((Date.parse(`${start}T12:00:00Z`) - Date.parse(`${tag}T12:00:00Z`)) / 86_400_000);
+  if (tage === 0) return 'Heute';
+  if (tage === 1) return 'Morgen';
+  if (tage > 1 && tage <= 14) return `in ${tage} Tagen`;
+  return tage < 0 ? `seit ${kurz(start)}` : kurz(start);
+}
+
+/** Wie lange eine Meldung her ist. */
+export function vor(iso, jetzt = new Date()) {
+  const minuten = Math.max(0, Math.round((jetzt - new Date(iso)) / 60_000));
+  if (minuten < 60) return `vor ${Math.max(1, minuten)} Min.`;
+  if (minuten < 24 * 60) return `vor ${Math.round(minuten / 60)} Std.`;
+  const tage = Math.round(minuten / 1440);
+  return tage === 1 ? 'vor 1 Tag' : `vor ${tage} Tagen`;
+}
+
 /** Teilt Starts in "neu" und "demnächst". Vergangene Termine wandern so von selbst. */
 export function teileStarts(eintraege, tag = heute(), neuTage = 60) {
   const grenze = plusTage(tag, -neuTage);
@@ -40,11 +61,10 @@ export function sichereUrl(url) {
   }
 }
 
-export function passt(eintrag, { suche = '', reihe = '', art = '' } = {}) {
+export function passt(eintrag, { suche = '', reihe = '' } = {}) {
   if (reihe && !(eintrag.reihen || [eintrag.reihe]).includes(reihe)) return false;
-  if (art && eintrag.medium && eintrag.medium !== art) return false;
   if (!suche) return true;
-  const text = [eintrag.titel, eintrag.titelDe, eintrag.zusammenfassung, eintrag.beschreibung, eintrag.text]
+  const text = [eintrag.titel, eintrag.titelDe, eintrag.originaltitel, eintrag.zusammenfassung, eintrag.beschreibung, eintrag.text]
     .filter(Boolean)
     .join(' ')
     .toLowerCase();
