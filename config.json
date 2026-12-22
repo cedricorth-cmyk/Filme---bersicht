@@ -1,0 +1,45 @@
+{
+  "claude": {
+    "modell": "claude-opus-5-6",
+    "maxMeldungenProLauf": 40,
+    "proAnfrage": 10
+  },
+  "news": {
+    "maxAlterTage": 7,
+    "maxEintraege": 700,
+    "ausgeschlosseneKategorien": ["Music", "Music News", "Sports", "Politics", "Lifestyle", "Style", "Concert Reviews", "Theater", "Books"]
+  },
+  "feeds": [
+    { "name": "Variety", "url": "https://variety.com/feed/", "sprache": "en", "typ": "fachpresse" },
+    { "name": "Deadline", "url": "https://deadline.com/feed/", "sprache": "en", "typ": "fachpresse" },
+    { "name": "The Hollywood Reporter", "url": "https://www.hollywoodreporter.com/feed/", "sprache": "en", "typ": "fachpresse" },
+    { "name": "FILMSTARTS", "url": "https://www.filmstarts.de/rss/nachrichten.xml", "sprache": "de", "typ": "portal" },
+    { "name": "Serienjunkies", "url": "https://www.serienjunkies.de/news/rssfeed.xml", "sprache": "de", "typ": "portal" }
+  ],
+  "reihen": [
+    {
+      "id": "dune",
+      "name": "Dune",
+      "stichwoerter": ["dune", "arrakis", "villeneuve", "paul atreides"],
+      "subreddit": "dune",
+      "youtubeSuche": "Dune Part Three Reaktion Fan Talk",
+      "einstiege": [
+        { "titel": "r/dune auf Reddit", "url": "https://www.reddit.com/r/dune/" },
+        { "titel": "YouTube: Dune: Part Three Fan-Talk", "url": "https://www.youtube.com/results?search_query=dune+part+three+fan+talk+deutsch" },
+        { "titel": "FILMSTARTS durchsuchen", "url": "https://www.filmstarts.de/suche/?q=dune" }
+      ]
+    },
+    {
+      "id": "marvel",
+      "name": "Marvel",
+      "stichwoerter": ["marvel", "avengers", "mcu", "doomsday", "secret wars", "spider-man", "x-men"],
+      "subreddit": "marvelstudios",
+      "youtubeSuche": "Avengers Doomsday Reaktion Fan Talk",
+      "einstiege": [
+        { "titel": "r/marvelstudios auf Reddit", "url": "https://www.reddit.com/r/marvelstudios/" },
+        { "titel": "Marvel.com News", "url": "https://www.marvel.com/articles" },
+        { "titel": "YouTube: Avengers: Doomsday Fan-Talk", "url": "https://www.youtube.com/results?search_query=avengers+doomsday+fan+talk+deutsch" }
+      ]
+    }
+  ]
+}

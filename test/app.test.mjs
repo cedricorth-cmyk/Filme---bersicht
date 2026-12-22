@@ -1,0 +1,125 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { aktualisiere } from '../scripts/lib/aktualisiere.mjs';
+import { ordneEin, SCHEMA } from '../scripts/lib/claude.mjs';
+import { aehnlich, fuehreZusammen, leseFeed, regelEinordnung, reihenVon } from '../scripts/lib/news.mjs';
+import { heute, passt, sichereUrl, teileStarts } from '../site/logik.js';
+
+const config = JSON.parse(await readFile(new URL('../config.json', import.meta.url), 'utf8'));
+const JETZT = new Date('2026-12-22T12:00:00Z');
+
+const rss = (...items) =>
+  `<?xml version="1.0"?><rss version="2.0"><channel>${items
+    .map(([titel, url, anriss = 'Anriss']) => `<item><title>${titel}</title><link>${url}</link><description>${anriss}</description><pubDate>Tue, 22 Dec 2026 10:00:00 +0000</pubDate></item>`)
+    .join('')}</channel></rss>`;
+
+const antwort = (body, ok = true, status = 200) => ({ ok, status, text: async () => (typeof body === 'string' ? body : JSON.stringify(body)) });
+const nurFeeds = async (url) => antwort(rss(['&#8216;Dune: Part Three&#8217; Box Office Record Weekend', `https://${new URL(url).host}/film/a`, 'GEHEIMER ANRISS']));
+
+test('Feed wird gelesen, Zeichen werden dekodiert, unsichere Links fallen weg', () => {
+  const m = leseFeed(rss(['&#8216;Dune&#8217; &amp; mehr', 'https://x.test/a'], ['Böse', 'javascript:alert(1)']), config.feeds[0]);
+  assert.equal(m.length, 1);
+  assert.equal(m[0].titel, '‘Dune’ & mehr');
+});
+
+test('gleiche Geschichte aus zwei Quellen erscheint einmal mit beiden Links', () => {
+  assert.ok(aehnlich('Avengers Doomsday box office record weekend', 'Box office record weekend for Avengers Doomsday'));
+  const neu = ['a.test', 'b.test'].flatMap((h) =>
+    leseFeed(rss(['Avengers Doomsday breaks box office record', `https://${h}/1`]), { name: h, typ: 'fachpresse', sprache: 'en' }));
+  const liste = fuehreZusammen([], neu, { ...config.news, reihen: config.reihen, jetzt: JETZT });
+  assert.equal(liste.length, 1);
+  assert.equal(liste[0].links.length, 2);
+  assert.deepEqual(liste[0].reihen, ['marvel']);
+});
+
+test('Regeln vergeben nie "Bestätigt"', () => {
+  const basis = { url: 'https://x.test/film/a', quelle: 'Variety', quellenTyp: 'fachpresse' };
+  assert.equal(regelEinordnung({ ...basis, titel: 'Actor reportedly in talks' }).status, 'geruecht');
+  assert.equal(regelEinordnung({ ...basis, titel: 'Studio confirms sequel' }).status, 'berichtet');
+  assert.deepEqual(reihenVon({ titel: 'Sand dunes of Namibia' }, config.reihen), []);
+});
+
+test('vergangene Termine wandern von "Demnächst" zu "Neu"', () => {
+  const e = [{ start: '2026-12-25' }, { start: null }];
+  assert.equal(teileStarts(e, '2026-12-22').neu.length, 0);
+  assert.equal(teileStarts(e, '2026-12-25').neu.length, 1);
+  assert.equal(teileStarts(e, '2026-12-25').demnaechst.length, 1);
+  assert.equal(heute(new Date('2026-12-22T23:30:00Z')), '2026-12-23');
+});
+
+test('Filter und URL-Prüfung', () => {
+  assert.ok(passt({ titel: 'Dune', reihen: ['dune'], medium: 'film' }, { reihe: 'dune', art: 'film', suche: 'dun' }));
+  assert.ok(!passt({ titel: 'Dune', reihen: ['dune'], medium: 'film' }, { art: 'serie' }));
+  assert.equal(sichereUrl('data:text/html,x'), null);
+});
+
+test('ohne Schlüssel: Simulation ist markiert, Anrisstexte werden nicht veröffentlicht', async () => {
+  const d = await aktualisiere({ config, env: {}, alt: null, jetzt: JETZT, fetchImpl: nurFeeds });
+  for (const b of [d.filme, d.serien, d.fantalk]) {
+    assert.equal(b.simuliert, true);
+    assert.ok(b.items.length && b.items.every((i) => i.beispiel));
+  }
+  assert.equal(d.news.length, 1);
+  assert.ok(!JSON.stringify(d).includes('GEHEIMER ANRISS'));
+});
+
+test('fällt alles aus, bleibt der letzte Stand mit Hinweis sichtbar', async () => {
+  const env = { TMDB_API_KEY: 'geheim123' };
+  const alt = await aktualisiere({ config, env: {}, alt: null, jetzt: JETZT, fetchImpl: nurFeeds });
+  alt.filme = { simuliert: false, aktualisiert: JETZT.toISOString(), items: [{ id: 'echt' }] };
+  const d = await aktualisiere({ config, env, alt, jetzt: JETZT, fetchImpl: async () => antwort('', false, 500) });
+  assert.equal(d.news.length, 1);
+  assert.match(d.stand.news.hinweis, /Nicht erreichbar/);
+  assert.deepEqual(d.filme.items, [{ id: 'echt' }]);
+  assert.match(d.filme.hinweis, /letzte Stand/);
+  assert.ok(!JSON.stringify(d).includes('geheim123'));
+});
+
+test('mit Schlüsseln werden TMDB, Reddit und YouTube abgefragt', async () => {
+  const fetchImpl = async (url) => {
+    const u = new URL(url);
+    if (u.host === 'api.themoviedb.org') {
+      if (u.pathname.startsWith('/3/discover')) return antwort({ results: [{ id: 1 }] });
+      return antwort({
+        title: 'T', name: 'S', seasons: [{ season_number: 2, air_date: '2026-12-30' }],
+        release_dates: { results: [{ iso_3166_1: 'DE', release_dates: [{ type: 3, release_date: '2026-12-18T00:00:00Z' }] }] },
+        videos: { results: [{ site: 'YouTube', type: 'Trailer', iso_639_1: 'de', key: 'k' }] },
+        'watch/providers': { results: { DE: { flatrate: [{ provider_name: 'P' }] } } },
+      });
+    }
+    if (u.pathname.endsWith('access_token')) return antwort({ access_token: 't' });
+    if (u.host === 'oauth.reddit.com') return antwort({ data: { children: [{ data: { title: 'R', permalink: '/r/dune/1', num_comments: 3, created_utc: 1797900000 } }] } });
+    if (u.host === 'www.googleapis.com') return antwort({ items: [{ id: { videoId: 'v' }, snippet: { title: 'Y', channelTitle: 'C', publishedAt: JETZT.toISOString() } }] });
+    return nurFeeds(url);
+  };
+  const env = { TMDB_API_KEY: 'k', REDDIT_CLIENT_ID: 'i', REDDIT_CLIENT_SECRET: 's', YOUTUBE_API_KEY: 'y' };
+  const d = await aktualisiere({ config, env, alt: null, jetzt: JETZT, fetchImpl });
+  assert.equal(d.filme.hinweis, null);
+  assert.equal(d.filme.items.find((f) => f.art === 'kino').start, '2026-12-18');
+  assert.equal(d.serien.items[0].staffel, 2);
+  assert.equal(d.fantalk.hinweis, null);
+  assert.deepEqual([...new Set(d.fantalk.items.map((i) => i.quelle))].sort(), ['Reddit', 'YouTube']);
+});
+
+test('KI-Einordnung: jede Meldung nur einmal, "Bestätigt" braucht eine offizielle Stelle', async () => {
+  let aufrufe = 0;
+  const client = {
+    beta: { messages: { create: async (anfrage) => {
+      aufrufe++;
+      assert.equal(anfrage.output_config.format.schema, SCHEMA);
+      const { meldungen } = JSON.parse(anfrage.messages[0].content);
+      const ergebnis = meldungen.map((m) => ({
+        id: m.id, titel_de: 'Titel', zusammenfassung: 'Text.', status: 'bestaetigt', offiziell_von: '', grundlage: 'g',
+        ausblick: '', kategorie: 'film', medium: 'film', wichtigkeit: 3, spoiler: false, verwerfen: false, doppelt_zu: '',
+      }));
+      return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ meldungen: ergebnis }) }] };
+    } } },
+  };
+  const liste = fuehreZusammen([], leseFeed(rss(['Neuer Film angekündigt', 'https://x.test/a']), config.feeds[3]), { ...config.news, reihen: [], jetzt: JETZT });
+  await ordneEin(liste, config.claude, client);
+  await ordneEin(liste, config.claude, client);
+  assert.equal(aufrufe, 1);
+  assert.equal(liste[0].status, 'berichtet');
+  assert.equal(liste[0].vorlaeufig, false);
+});

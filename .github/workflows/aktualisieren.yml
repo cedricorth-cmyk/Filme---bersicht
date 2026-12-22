@@ -1,0 +1,56 @@
+name: Aktualisieren und veröffentlichen
+
+on:
+  schedule:
+    - cron: '17 * * * *' # stündlich; GitHub führt Zeitpläne nur vom Standard-Branch aus
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  veroeffentlichen:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # Letzter Stand: für Ausfälle und damit jede Meldung nur einmal an die KI geht.
+      - uses: actions/cache/restore@v4
+        with:
+          path: site/data
+          key: daten-${{ github.run_id }}
+          restore-keys: daten-
+      - run: npm run update
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          REDDIT_CLIENT_ID: ${{ secrets.REDDIT_CLIENT_ID }}
+          REDDIT_CLIENT_SECRET: ${{ secrets.REDDIT_CLIENT_SECRET }}
+      - uses: actions/cache/save@v4
+        with:
+          path: site/data
+          key: daten-${{ github.run_id }}
+      - uses: actions/configure-pages@v5
+        id: config
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: pages

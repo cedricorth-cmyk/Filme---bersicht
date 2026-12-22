@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Vorspann – Film &amp; Serien im Überblick</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <div class="kopf">
+      <h1><span class="marke">Vorspann</span> <small>Filme &amp; Serien im Überblick</small></h1>
+      <p id="stand" class="leise" aria-live="polite">Lädt …</p>
+    </div>
+    <nav aria-label="Bereiche">
+      <a href="#heute">Heute</a><a href="#filme">Filme</a><a href="#serien">Serien</a><a href="#branche">Branche</a><a href="#fantalk">Fan-Talk</a><a href="#ausblick">Ausblick</a>
+    </nav>
+    <div class="filter">
+      <input id="suche" type="search" placeholder="Suchen …" aria-label="Suchen">
+      <select id="art" aria-label="Film oder Serie">
+        <option value="">Filme &amp; Serien</option>
+        <option value="film">Nur Filme</option>
+        <option value="serie">Nur Serien</option>
+      </select>
+      <select id="reihe" aria-label="Reihe"><option value="">Alle Reihen</option></select>
+    </div>
+  </header>
+
+  <main>
+    <p id="demo" class="banner" hidden></p>
+
+    <section id="heute"><div class="titel"><h2>Heute wichtig</h2></div><div class="raster"></div></section>
+    <section id="filme"><div class="titel"><h2>Filme</h2></div>
+      <h3>Neu im Kino</h3><div class="raster poster" data-liste="kino"></div>
+      <h3>Neu im Streaming</h3><div class="raster poster" data-liste="streaming"></div>
+      <h3>Demnächst</h3><div class="raster poster" data-liste="bald"></div>
+    </section>
+    <section id="serien"><div class="titel"><h2>Serien</h2></div>
+      <h3>Neue Serien und Staffeln</h3><div class="raster poster" data-liste="neu"></div>
+      <h3>Kommende Starts</h3><div class="raster poster" data-liste="bald"></div>
+    </section>
+    <section id="branche"><div class="titel"><h2>Branche</h2></div><div class="raster"></div></section>
+    <section id="fantalk"><div class="titel"><h2>Fan-Talk</h2></div><div class="reihen"></div></section>
+    <section id="ausblick"><div class="titel"><h2>Ausblick</h2></div><p class="leise">Was als Nächstes wahrscheinlich passiert, mit Angabe, wie sicher das ist.</p><div class="raster"></div></section>
+  </main>
+
+  <footer>
+    <p class="legende"><span class="badge bestaetigt">Bestätigt</span> offiziell mitgeteilt · <span class="badge berichtet">Berichtet</span> Fachpresse · <span class="badge geruecht">Gerücht</span> unsicher · <span class="badge fantheorie">Fan-Theorie</span> Community</p>
+    <p id="quellen"></p>
+    <p>Film- und Serienangaben: <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>, Streaming-Anbieter: <a href="https://www.justwatch.com/de" target="_blank" rel="noopener">JustWatch</a>. This product uses the TMDB API but is not endorsed or certified by TMDB. Meldungen verlinken auf die Originalquelle.</p>
+    <p><a href="impressum.html">Impressum &amp; Datenschutz</a></p>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
