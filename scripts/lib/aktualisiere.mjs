@@ -1,8 +1,8 @@
 import { heute } from '../../site/logik.js';
 import * as beispiele from './beispiele.mjs';
-import { ordneEin } from './claude.mjs';
 import { holeReddit, holeYoutube, redditToken } from './fans.mjs';
 import { holeText } from './http.mjs';
+import { ordneEin } from './ki.mjs';
 import { fuehreZusammen, heuteWichtig, istFilmOderSerie, leseFeed, reihenVon } from './news.mjs';
 import { holeFilme, holeSerien, tmdbClient } from './tmdb.mjs';
 
@@ -31,7 +31,7 @@ async function bereich({ aktiv, holen, simuliere, alt, jetzt, name }) {
   }
 }
 
-export async function aktualisiere({ config, env, alt, jetzt = new Date(), fetchImpl = fetch, claudeClient }) {
+export async function aktualisiere({ config, env, alt, jetzt = new Date(), fetchImpl = fetch }) {
   const tag = heute(jetzt);
 
   // --- News ---
@@ -55,13 +55,16 @@ export async function aktualisiere({ config, env, alt, jetzt = new Date(), fetch
 
   const quellenTypen = new Map(config.feeds.map((f) => [f.name, f.typ]));
   const meldungen = fuehreZusammen(alt?.news ?? [], neu, { ...config.news, reihen: config.reihen, quellenTypen, jetzt });
-  const kiAktiv = Boolean(env.ANTHROPIC_API_KEY || claudeClient);
+  const konto = env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const token = env.CLOUDFLARE_API_TOKEN?.trim();
+  const kiAktiv = Boolean(konto && token);
   let kiHinweis = null;
   if (kiAktiv) {
-    const { fehler } = await ordneEin(meldungen, config.claude, claudeClient);
+    const { fehler, status } = await ordneEin(meldungen, config.ki, { konto, token }, fetchImpl);
     if (fehler) {
       console.warn(fehler);
-      kiHinweis = 'Die KI-Einordnung ist gerade nicht möglich.';
+      // Verbrauchtes Tageskontingent ist kein Fehler: morgen geht es weiter.
+      if (status !== 429) kiHinweis = 'Die KI-Einordnung ist gerade nicht möglich.';
     }
   }
   const sichtbar = meldungen.filter((m) => !m.verworfen);

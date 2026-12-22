@@ -12,7 +12,6 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "fast-xml-parser": "^5.12.1"
   }
 }

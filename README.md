@@ -7,11 +7,11 @@ Der ursprüngliche Auftrag steht in [PROMPT.md](PROMPT.md).
 
 | Bereich | Ohne Schlüssel | Mit Schlüssel |
 |---|---|---|
-| Heute wichtig, Branche, Ausblick | **echte** Meldungen aus 5 RSS-Feeds, vorläufig nach Regeln eingeordnet, Originalsprache | Claude: deutsche Zusammenfassung, Einordnung, Dubletten auch über Sprachen |
+| Heute wichtig, Branche, Ausblick | **echte** Meldungen aus 5 RSS-Feeds, vorläufig nach Regeln eingeordnet, Originalsprache | Cloudflare Workers AI (Llama): deutsche Zusammenfassung, Einordnung, Dubletten auch über Sprachen |
 | Filme, Serien | Simulation (erfundene Titel, "Beispiel") | TMDB: Termine, Trailer, Anbieter in Deutschland |
 | Fan-Talk | Einstiegslinks, Filme und Artikel je Reihe, keine erfundenen Beiträge | Reddit und/oder YouTube |
 
-TMDB läuft mit echtem Schlüssel. Claude, Reddit und YouTube sind nur mit nachgestellten Antworten getestet.
+TMDB und YouTube laufen mit echten Schlüsseln. Cloudflare und Reddit sind nur mit nachgestellten Antworten getestet.
 
 ## Starten
 
@@ -29,14 +29,14 @@ Schlüssel: `.env.example` nach `.env` kopieren und ausfüllen.
 | Name | Wo | Kosten |
 |---|---|---|
 | `TMDB_API_KEY` | themoviedb.org → Einstellungen → API | kostenlos für nicht kommerzielle Nutzung |
-| `ANTHROPIC_API_KEY` | platform.claude.com | nach Verbrauch, siehe unten |
+| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Cloudflare Dashboard → Workers AI → "Use REST API" | kostenlos im Tageskontingent |
 | `YOUTUBE_API_KEY` | Google Cloud Console → YouTube Data API v3 | kostenlos im Tageskontingent |
 | `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | reddit.com/prefs/apps, Zugang muss ggf. beantragt werden | kostenlos für nicht kommerzielle Nutzung |
 
-**Schätzung Claude** (nicht gemessen, Annahme: rund 150 neue Meldungen am Tag):
-mit `claude-opus-5-6` etwa 25 bis 45 US-Dollar im Monat, mit `claude-haiku-5-5` etwa 1 US-Dollar.
-Das Modell steht in `config.json` unter `claude.modell`. Jede Meldung wird nur einmal verarbeitet.
-Ein Ausgabenlimit lässt sich im Konto unter platform.claude.com setzen.
+**Cloudflare:** 10.000 "Neurons" pro Tag sind gratis, nach Schätzung genug für rund 150 Meldungen
+(nicht gemessen). Ist das Kontingent verbraucht, bleiben neue Meldungen bis zum nächsten Tag
+(00:00 UTC) im Original. Modell und Grenzen stehen in `config.json` unter `ki`. Jede Meldung wird
+nur einmal verarbeitet. Built with Llama.
 
 ## Online stellen (GitHub Pages)
 
@@ -50,7 +50,7 @@ pausiert sie in öffentlichen Repositories nach 60 Tagen ohne Aktivität (dann w
 
 ## Vor einer öffentlichen Nutzung
 
-- `site/impressum.html` ausfüllen (Platzhalter).
+- `site/impressum.html` rechtlich prüfen lassen.
 - Nutzungsbedingungen der Feeds prüfen. Die Seite zeigt nur Überschrift, eigene Zusammenfassung und Link;
   viele Verlage erlauben Feeds aber nur für private, nicht kommerzielle Nutzung.
 

@@ -1,8 +1,8 @@
 {
-  "claude": {
-    "modell": "claude-opus-5-6",
-    "maxMeldungenProLauf": 40,
-    "proAnfrage": 10
+  "ki": {
+    "modell": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "maxMeldungenProLauf": 15,
+    "proAnfrage": 5
   },
   "news": {
     "maxAlterTage": 7,

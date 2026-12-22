@@ -210,7 +210,8 @@ function zeichne() {
   const warnung = [alt ? `Seit ${uhrzeit(daten.erstellt)} wurde nicht aktualisiert.` : '', daten.stand.news.hinweis ?? ''].join(' ').trim();
   $('#warnung').textContent = warnung;
   $('#warnung').hidden = !warnung;
-  $('#ki-hinweis').hidden = daten.ki;
+  $('#ki-hinweis').hidden = !daten.news.some((m) => m.vorlaeufig && !m.verworfen);
+  $('#ki-herkunft').hidden = !daten.ki;
   $('#quellen').textContent = `Nachrichtenquellen: ${daten.quellen.map((q) => `${q.name}${q.ok ? '' : ' (nicht erreichbar)'}`).join(', ')}. Zuletzt geholt: ${uhrzeit(daten.stand.news.aktualisiert)}.`;
 }
 

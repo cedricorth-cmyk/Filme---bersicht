@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { aktualisiere } from '../scripts/lib/aktualisiere.mjs';
-import { ordneEin, SCHEMA } from '../scripts/lib/claude.mjs';
+import { ordneEin, SCHEMA } from '../scripts/lib/ki.mjs';
 import { aehnlich, fuehreZusammen, istRauschen, leseFeed, regelEinordnung, reihenVon } from '../scripts/lib/news.mjs';
 import { heute, passt, sichereUrl, teileStarts, wann } from '../site/logik.js';
 
@@ -108,26 +108,47 @@ test('mit Schlüsseln werden TMDB, Reddit und YouTube abgefragt', async () => {
   assert.deepEqual([...new Set(d.fantalk.items.map((i) => i.quelle))].sort(), ['Reddit', 'YouTube']);
 });
 
-test('KI-Einordnung: jede Meldung nur einmal, "Bestätigt" braucht eine offizielle Stelle', async () => {
+const kiAntwort = (felder) => ({
+  zusammenfassung: 'Text.', status: 'bestaetigt', offiziell_von: '', grundlage: 'g', ausblick: '', kategorie: 'film',
+  medium: 'film', wichtigkeit: 3, spoiler: false, verwerfen: false, doppelt_zu: '', titel_de: 'Titel', ...felder,
+});
+const ZUGANG = { konto: 'k', token: 't' };
+const einzeln = (titel, url) =>
+  fuehreZusammen([], leseFeed(rss([titel, url]), config.feeds[3]), { ...config.news, reihen: [], jetzt: JETZT });
+
+test('KI-Einordnung: jede Meldung nur einmal, "Bestätigt" nur mit Stelle aus dem Quelltext', async () => {
   let aufrufe = 0;
-  const client = {
-    beta: { messages: { create: async (anfrage) => {
-      aufrufe++;
-      assert.equal(anfrage.output_config.format.schema, SCHEMA);
-      const { meldungen } = JSON.parse(anfrage.messages[0].content);
-      const ergebnis = meldungen.map((m) => ({
-        id: m.id, titel_de: 'Titel', zusammenfassung: 'Text.', status: 'bestaetigt', offiziell_von: '', grundlage: 'g',
-        ausblick: '', kategorie: 'film', medium: 'film', wichtigkeit: 3, spoiler: false, verwerfen: false, doppelt_zu: '',
-      }));
-      return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify({ meldungen: ergebnis }) }] };
-    } } },
+  const cloudflare = async (url, { body }) => {
+    aufrufe++;
+    assert.ok(url.endsWith(config.ki.modell));
+    const anfrage = JSON.parse(body);
+    assert.deepEqual(anfrage.response_format.json_schema, SCHEMA);
+    const { meldungen } = JSON.parse(anfrage.messages[1].content);
+    const ergebnis = meldungen.map((m) => kiAntwort({ id: m.id, offiziell_von: 'Erfundenes Studio' }));
+    return new Response(JSON.stringify({ result: { response: { meldungen: ergebnis } } }));
   };
-  const liste = fuehreZusammen([], leseFeed(rss(['Neuer Film angekündigt', 'https://x.test/a']), config.feeds[3]), { ...config.news, reihen: [], jetzt: JETZT });
-  await ordneEin(liste, config.claude, client);
-  await ordneEin(liste, config.claude, client);
+  const liste = einzeln('Neuer Film angekündigt', 'https://x.test/a');
+  await ordneEin(liste, config.ki, ZUGANG, cloudflare);
+  await ordneEin(liste, config.ki, ZUGANG, cloudflare);
   assert.equal(aufrufe, 1);
   assert.equal(liste[0].status, 'berichtet');
+  assert.equal(liste[0].titelDe, 'Titel');
   assert.equal(liste[0].vorlaeufig, false);
+});
+
+test('KI-Einordnung: verschiedene Geschichten bleiben getrennt, Kontingent-Ende lässt alles vorläufig', async () => {
+  const liste = [...einzeln('Zelda Trailer veröffentlicht', 'https://x.test/1'), ...einzeln('Sheridan bleibt Premiere fern', 'https://x.test/2')];
+  const falsch = async (url, { body }) => {
+    const { meldungen } = JSON.parse(JSON.parse(body).messages[1].content);
+    const ergebnis = meldungen.map((m, i) => kiAntwort({ id: m.id, doppelt_zu: i ? meldungen[0].id : '' }));
+    return new Response(JSON.stringify({ result: { response: JSON.stringify({ meldungen: ergebnis }) } }));
+  };
+  const leer = async () => new Response(JSON.stringify({ errors: [{ message: 'limit' }] }), { status: 429 });
+  const stand = structuredClone(liste);
+  assert.equal((await ordneEin(stand, config.ki, ZUGANG, leer)).status, 429);
+  assert.ok(stand.every((m) => m.vorlaeufig));
+  await ordneEin(liste, config.ki, ZUGANG, falsch);
+  assert.equal(liste.filter((m) => !m.verworfen).length, 2);
 });
 
 test('Dubletten aus echten Überschriften werden erkannt, verschiedene Geschichten nicht', () => {

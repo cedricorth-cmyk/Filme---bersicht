@@ -69,7 +69,7 @@ const BRANCHE = /box office|kinokasse|milliarde|billion|\$\d+(\.\d+)?[mb]\b|merg
 const SERIE = /\/tv\/|\bseries\b|\bseason\b|serie|staffel|folgen|showrunner|sitcom/i;
 const FILM = /\/film\/|\/movies\/|\bfilm|kino|movie|box office/i;
 
-/** Vorläufige Einordnung nach Regeln, solange kein Claude-Schlüssel hinterlegt ist. */
+/** Vorläufige Einordnung nach Regeln, solange keine KI verbunden ist. */
 export function regelEinordnung(meldung) {
   const { titel, url = '' } = meldung;
   const geruecht = GERUECHT.test(titel);
@@ -118,6 +118,15 @@ export function aehnlich(a, b) {
   const eigene = gemeinsam.filter((w) => !HAEUFIG.has(w)).length;
   if (schnitt >= 4 && eigene >= 2 && schnitt / Math.min(x.size, y.size) >= 0.4) return true;
   return x.size >= 3 && y.size >= 3 && schnitt / (x.size + y.size - schnitt) >= 0.5;
+}
+
+/** Nennen beide mindestens zwei gleiche, aussagekräftige Wörter und liegen nah beieinander? */
+export function gleicheNamen(a, b) {
+  if (!nahBeieinander(a, b)) return false;
+  return a.links.some((l) => b.links.some((k) => {
+    const y = woerter(k.titel);
+    return [...woerter(l.titel)].filter((w) => y.has(w) && !HAEUFIG.has(w)).length >= 2;
+  }));
 }
 
 export function verschmelze(ziel, weitere) {
